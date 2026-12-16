@@ -32,6 +32,10 @@ on:
         description: "Path inside the app repo to the folder containing application.fam (blank = repo root)"
         required: false
         default: ""
+      sdk_channel:
+        description: "FoxFW SDK channel to build against (blank = release)"
+        required: false
+        default: ""
 
 env:
   FOXFW_SDK_INDEX_URL: https://foxfw.github.io/fox-web/directory.json
@@ -84,7 +88,7 @@ jobs:
         uses: flipperdevices/flipperzero-ufbt-action@v0.1
         with:
           app-dir: ${{ steps.app.outputs.app_dir }}
-          sdk-channel: ${{ env.FOXFW_SDK_CHANNEL }}
+          sdk-channel: ${{ inputs.sdk_channel || env.FOXFW_SDK_CHANNEL }}
           sdk-index-url: ${{ env.FOXFW_SDK_INDEX_URL }}
 
       - name: Upload .fap artifact

@@ -73,6 +73,7 @@ export default {
     const url = new URL(request.url);
     try {
       if (url.pathname === '/compile' && request.method === 'POST') return await handleCompile(request, env);
+      if (url.pathname === '/apps' && request.method === 'GET') return await handleApps(url, env);
       if (url.pathname === '/runs' && request.method === 'GET') return await handleRuns(env);
       if (url.pathname === '/jobs' && request.method === 'GET') return await handleJobs(url, env);
       if (url.pathname === '/artifact' && request.method === 'GET') return await handleArtifact(url, env);
@@ -114,6 +115,7 @@ async function handleCompile(request, env) {
         repo_url: repoUrl,
         ref: (body.ref || '').trim(),
         subdir: (body.subdir || '').trim(),
+        ...((body.channel || '').trim() ? { sdk_channel: (body.channel || '').trim() } : {}),
       },
     },
   });
@@ -122,6 +124,29 @@ async function handleCompile(request, env) {
     return json({ error: `GitHub dispatch failed: ${res.status} ${await res.text()}` }, 502);
   }
   return json({ ok: true, dispatchedAt });
+}
+
+async function handleApps(url, env) {
+  // Walk a target repo's git tree (via the stored PAT) and return every dir
+  // that contains an application.fam. Stores nothing. '' = repo root.
+  const repoUrl = (url.searchParams.get('repo') || '').trim();
+  const m = repoUrl.match(/github\.com\/([^/]+)\/([^/]+)/i);
+  if (!m) return json({ error: 'repo (github URL) is required' }, 400);
+  const owner = m[1], repo = m[2].replace(/\.git$/i, '');
+  let ref = (url.searchParams.get('ref') || '').trim();
+  if (!ref) {
+    const r = await gh(env, `/repos/${owner}/${repo}`);
+    if (!r.ok) return json({ error: `Repo not found (${r.status})` }, 502);
+    ref = (await r.json()).default_branch || 'main';
+  }
+  const tr = await gh(env, `/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`);
+  if (!tr.ok) return json({ error: `Could not read repo tree (${tr.status})` }, 502);
+  const tree = (await tr.json()).tree || [];
+  const apps = tree
+    .filter((t) => t.type === 'blob' && /(^|\/)application\.fam$/.test(t.path))
+    .map((t) => t.path.replace(/application\.fam$/, '').replace(/\/$/, ''))
+    .sort();
+  return json({ apps });
 }
 
 async function handleRuns(env) {
