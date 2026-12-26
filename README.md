@@ -62,13 +62,13 @@ the whole point (no login friction) — but it also means:
 
 ## Switching to the fast (ufbt) path
 
-FoxFW2.0 ships `.github/workflows/publish-sdk-index.yml`, which builds a
+FoxFW ships `.github/workflows/publish-sdk-index.yml`, which builds a
 `flipper-z-f7-sdk-*.zip` bundle (same format the official firmware
 publishes), attaches it to a GitHub Release, and publishes `directory.json`
 to the `fox-web` repo — a ufbt-compatible SDK index served free via GitHub
 Pages at `https://foxfw.github.io/fox-web/directory.json`.
 
-Once you've run that workflow at least once (Actions tab on the FoxFW2.0
+Once you've run that workflow at least once (Actions tab on the FoxFW
 repo → "Publish SDK Index" → Run workflow) and confirmed the index is live:
 
 ```
@@ -87,5 +87,5 @@ firmware checkout) instead of 5-10+. Nothing on the `fap-compiler.html` or
 Worker side needs to change — same inputs, same artifact naming.
 
 Keep publishing a new SDK index (tag a release, or run the workflow
-manually) whenever FoxFW2.0's firmware API changes, or apps built against a
+manually) whenever FoxFW's firmware API changes, or apps built against a
 stale SDK may not run correctly.

@@ -1,15 +1,15 @@
-name: Compile FAP — FoxFW2.0 (fallback, full fbt build)
+name: Compile FAP — FoxFW (fallback, full fbt build)
 
 # FALLBACK ONLY — not active. This is the original full-firmware-build
 # workflow, kept here in case the ufbt SDK-index path (the live compile.yml)
 # ever needs to be reverted, e.g. if https://foxfw.github.io/fox-web/directory.json
 # goes stale or unreachable.
 #
-# It checks out the real FoxFW2.0 source fresh on every run, drops the
+# It checks out the real FoxFW source fresh on every run, drops the
 # requested app into applications_user/, and builds it with fbt (FoxFW's own
 # build tool, same one used to build the firmware). No published SDK index
 # required — much slower than the ufbt path, but has no external dependency
-# beyond the FoxFW2.0 repo itself.
+# beyond the FoxFW repo itself.
 #
 # To reactivate: rename the current compile.yml to compile-fast.yml.example
 # (or delete it), then rename this file to compile.yml. No changes needed on
@@ -54,7 +54,7 @@ jobs:
           fi
           echo "owner_repo=$OWNER_REPO" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout FoxFW2.0 firmware
+      - name: Checkout FoxFW firmware
         uses: actions/checkout@v4
         with:
           repository: ${{ env.FOXFW_REPO }}

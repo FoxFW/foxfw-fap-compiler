@@ -1,6 +1,6 @@
 # This file's content is now live at compile.yml (swapped in 2026-08-08 once
 # https://foxfw.github.io/fox-web/directory.json was confirmed publishing
-# real FoxFW2.0 SDK data). Kept here only as a marker — nothing to run.
+# real FoxFW SDK data). Kept here only as a marker — nothing to run.
 #
 # The previous fbt-based workflow (full firmware build per FAP request) is
 # preserved as a fallback at compile-fbt.yml.example, in case the SDK index

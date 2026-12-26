@@ -1,4 +1,4 @@
-name: Compile FAP — FoxFW2.0
+name: Compile FAP — FoxFW
 
 # This workflow is triggered remotely (workflow_dispatch) on THIS repo by
 # the Cloudflare Worker in worker/ — visitors to the FoxFW FAP Compiler web
@@ -6,17 +6,25 @@ name: Compile FAP — FoxFW2.0
 # one FoxFW-owned token server-side and dispatches this workflow directly;
 # see worker/index.js and README.md for the full flow.
 #
-# ufbt-based (fast path): downloads FoxFW2.0's own published SDK bundle via
+# ufbt-based (fast path): downloads FoxFW's own published SDK bundle via
 # https://foxfw.github.io/fox-web/directory.json instead of checking out and
 # building the whole firmware from source on every compile. Requires
-# FoxFW2.0's publish-sdk-index.yml to have run at least once (it has, as of
-# 2026-08-07) and to be kept up to date on every FoxFW2.0 release so this
+# FoxFW's publish-sdk-index.yml to have run at least once (it has, as of
+# 2026-08-07) and to be kept up to date on every FoxFW release so this
 # stays in sync with the current firmware SDK.
 #
-# The old full-fbt-build workflow (checks out and compiles all of FoxFW2.0
+# The old full-fbt-build workflow (checks out and compiles all of FoxFW
 # from source per request — much slower, but has no dependency on the SDK
 # index) is kept as a fallback at compile-fbt.yml.example. If the SDK index
 # ever goes stale or down, swap it back in the same way this one went in.
+#
+# SECURITY: this workflow builds an arbitrary user-submitted repo (untrusted
+# code runs during the ufbt build). Two controls keep that contained:
+#   * permissions: {} below — the job's GITHUB_TOKEN gets NO scopes, so the
+#     untrusted build cannot push to or otherwise write this repo.
+#   * untrusted inputs (repo_url, subdir) are passed via env: and read as
+#     quoted shell variables, never interpolated as ${{ ... }} inside run:,
+#     so they cannot inject shell commands.
 
 on:
   workflow_dispatch:
@@ -41,6 +49,8 @@ env:
   FOXFW_SDK_INDEX_URL: https://foxfw.github.io/fox-web/directory.json
   FOXFW_SDK_CHANNEL: release
 
+permissions: {}
+
 jobs:
   compile:
     runs-on: ubuntu-latest
@@ -48,14 +58,15 @@ jobs:
     steps:
       - name: Parse target repo owner/name
         id: parse
+        env:
+          REPO_URL: ${{ inputs.repo_url }}
         run: |
           set -e
-          URL="${{ inputs.repo_url }}"
-          URL="${URL%.git}"
+          URL="${REPO_URL%.git}"
           URL="${URL%/}"
-          OWNER_REPO="$(echo "$URL" | sed -E 's#^(https?://)?(www\.)?github\.com/##')"
+          OWNER_REPO="$(printf '%s' "$URL" | sed -E 's#^(https?://)?(www\.)?github\.com/##')"
           if [[ ! "$OWNER_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-            echo "::error::Could not parse a github.com owner/repo out of '${{ inputs.repo_url }}'."
+            echo "::error::Could not parse a github.com owner/repo out of the provided URL."
             exit 1
           fi
           echo "owner_repo=$OWNER_REPO" >> "$GITHUB_OUTPUT"
@@ -69,10 +80,11 @@ jobs:
 
       - name: Resolve app subdirectory + appid
         id: app
+        env:
+          SUBDIR: ${{ inputs.subdir }}
         run: |
           set -e
-          APP_DIR="${{ inputs.subdir }}"
-          APP_DIR="${APP_DIR%/}"
+          APP_DIR="${SUBDIR%/}"
           [ -z "$APP_DIR" ] && APP_DIR="."
           FAM_FILE="$APP_DIR/application.fam"
           if [ ! -f "$FAM_FILE" ]; then
@@ -82,6 +94,24 @@ jobs:
           APPID="$(grep -oE 'appid[[:space:]]*=[[:space:]]*"[^"]+"' "$FAM_FILE" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')"
           echo "app_dir=$APP_DIR" >> "$GITHUB_OUTPUT"
           echo "appid=$APPID" >> "$GITHUB_OUTPUT"
+
+      - name: Check if FoxFW already ships this app
+        env:
+          APPID: ${{ steps.app.outputs.appid }}
+        run: |
+          set -e
+          if [ -z "$APPID" ]; then echo "No appid resolved; skipping the already-in-FoxFW check."; exit 0; fi
+          LIST_URL="https://foxfw.github.io/fox-web/bundled_appids.txt"
+          echo "Checking whether appid '$APPID' is already bundled in FoxFW..."
+          if curl -fsSL "$LIST_URL" -o /tmp/foxfw_bundled_appids.txt; then
+            if grep -qxF "$APPID" /tmp/foxfw_bundled_appids.txt; then
+              echo "::error::FoxFW already includes this app ('$APPID') - it is built into the firmware, so you do not need to compile it, and many bundled apps also needed firmware-side changes to work on FoxFW (a standalone build here will usually fail). Install FoxFW and find it in the menu. If you meant to build a modified fork, change its appid in application.fam and resubmit."
+              exit 1
+            fi
+            echo "'$APPID' is not a bundled FoxFW app - proceeding to build."
+          else
+            echo "::warning::Could not fetch the FoxFW bundled-app list ($LIST_URL); skipping the already-in-FoxFW check."
+          fi
 
       - name: Build with ufbt against FoxFW v2.1 SDK
         id: build
@@ -94,6 +124,6 @@ jobs:
       - name: Upload .fap artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.app.outputs.appid }}-foxfw2.0-fap
+          name: ${{ steps.app.outputs.appid }}-foxfw-fap
           path: ${{ steps.build.outputs.fap-artifacts }}
           retention-days: 7
